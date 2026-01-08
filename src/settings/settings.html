@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>QuickTrickle - Settings</title>
+  <link rel="stylesheet" href="settings.css">
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>⚙️ Settings</h1>
+      <p>QuickTrickle - Auto Domain Sync</p>
+    </div>
+
+    <div class="content">
+      <!-- API Settings -->
+      <div class="section">
+        <div class="section-title">🔌 API Connection</div>
+        
+        <div class="form-group">
+          <label class="form-label" for="apiBase">API Base URL</label>
+          <input 
+            type="text" 
+            id="apiBase" 
+            class="form-input" 
+            placeholder="http://my.keenetic.net:8080/api/v1"
+          >
+        </div>
+      </div>
+
+      <!-- Group Settings -->
+      <div class="section">
+        <div class="section-title">📁 Groups</div>
+        
+        <div class="form-group">
+          <label class="form-label" for="defaultGroup">Default Group</label>
+          <select id="defaultGroup" class="form-select">
+            <option value="">Select group...</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Auto-add Settings -->
+      <div class="section">
+        <div class="section-title">🤖 Auto-add</div>
+        
+        <div class="toggle-group">
+          <div>
+            <div class="toggle-label">Enable auto-add</div>
+            <div class="toggle-description">Automatically add blocked domains to selected group</div>
+          </div>
+          <div class="toggle-switch" id="autoAddToggle"></div>
+        </div>
+
+        <div class="form-group" id="autoAddGroupContainer">
+          <label class="form-label" for="autoAddGroup">Auto-add Group</label>
+          <select id="autoAddGroup" class="form-select">
+            <option value="">Select group...</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Auto-reload Settings -->
+      <div class="section">
+        <div class="section-title">🔄 Auto-reload Page</div>
+        
+        <div class="toggle-group">
+          <div>
+            <div class="toggle-label">Reload after manual add</div>
+            <div class="toggle-description">Reload page after manually adding domains from popup</div>
+          </div>
+          <div class="toggle-switch" id="reloadAfterManualToggle"></div>
+        </div>
+
+        <div class="toggle-group">
+          <div>
+            <div class="toggle-label">Reload after auto-add</div>
+            <div class="toggle-description">Reload page after automatically adding domains</div>
+          </div>
+          <div class="toggle-switch" id="reloadAfterAutoToggle"></div>
+        </div>
+      </div>
+
+      <!-- Debug Settings -->
+      <div class="section">
+        <div class="section-title">🐛 Debug</div>
+        
+        <div class="toggle-group">
+          <div>
+            <div class="toggle-label">Enable logging</div>
+            <div class="toggle-description">Show detailed logs in browser console (for debugging)</div>
+          </div>
+          <div class="toggle-switch" id="enableLoggingToggle"></div>
+        </div>
+      </div>
+
+      <!-- Status Message -->
+      <div id="statusMessage" class="status-message"></div>
+
+      <!-- Buttons -->
+      <div class="button-group">
+        <button class="btn btn-primary" id="saveBtn">💾 Save Settings</button>
+        <button class="btn btn-secondary" id="cancelBtn">❌ Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="settings.js"></script>
+</body>
+</html>

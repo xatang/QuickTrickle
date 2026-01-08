@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>QuickTrickle</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="header">
+    <div class="header-left">
+      <h1>🚀 QuickTrickle</h1>
+      <p>Auto Domain Sync</p>
+    </div>
+    <button class="settings-btn" id="settingsBtn" title="Settings">⚙️</button>
+  </div>
+
+  <div class="content">
+    <!-- Blocked domains section -->
+    <div id="blockedDomainsSection" class="section hidden">
+      <div class="section-title">⚠️ Blocked domains (<span id="blockedCount">0</span>)</div>
+      <div id="domainsList"></div>
+      
+      <!-- Add all button -->
+      <div class="add-all-container" id="addAllContainer">
+        <select id="addAllGroupSelect" class="add-all-select">
+          <option value="">Select group...</option>
+        </select>
+        <button class="btn btn-success" id="addAllBtn">➕ Add all</button>
+      </div>
+    </div>
+
+    <!-- Empty state -->
+    <div id="emptyState" class="empty-state">
+      <div class="empty-state-icon">✅</div>
+      <div class="empty-state-text">No blocked domains</div>
+    </div>
+  </div>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>
