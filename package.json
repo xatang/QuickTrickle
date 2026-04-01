@@ -1,0 +1,24 @@
+{
+  "name": "quicktrickle",
+  "version": "1.0.0",
+  "description": "**QuickTrickle** is a Chrome extension that automatically detects blocked domains and seamlessly adds them to your Keenetic router's MyTrickle (MT) service. Say goodbye to manual domain management and hello to uninterrupted browsing!",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xatang/QuickTrickle.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/xatang/QuickTrickle/issues"
+  },
+  "homepage": "https://github.com/xatang/QuickTrickle#readme",
+  "dependencies": {
+    "tldts": "^7.0.27"
+  }
+}

@@ -160,6 +160,9 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   if (request.type === 'GET_TAB_ERRORS') {
     handleGetTabErrors(request, sendResponse);
     return true;
+  } else if (request.type === 'GET_TAB_LOADED_DOMAINS') {
+    handleGetTabLoadedDomains(request, sendResponse);
+    return true;
   } else if (request.type === 'GET_GROUPS') {
     handleGetGroups(request, sendResponse);
     return true;
@@ -211,6 +214,36 @@ async function handleReloadTab(request, sendResponse) {
   } catch (error) {
     console.error('[QuickTrickle Background] Error reloading tab:', error);
     sendResponse({ success: false, error: error.message });
+  }
+}
+
+/**
+ * Handle GET_TAB_LOADED_DOMAINS request from popup
+ */
+function handleGetTabLoadedDomains(request, sendResponse) {
+  const tabId = request.tabId;
+
+  if (tabId && tabInfo[tabId]) {
+    const info = tabInfo[tabId];
+    const loadedDomains = [];
+
+    for (const domain in (info.loadedDomains || {})) {
+      loadedDomains.push({
+        domain: domain,
+        count: info.loadedDomains[domain].count,
+        urls: info.loadedDomains[domain].urls
+      });
+    }
+
+    sendResponse({
+      success: true,
+      loadedDomains: loadedDomains
+    });
+  } else {
+    sendResponse({
+      success: false,
+      loadedDomains: []
+    });
   }
 }
 

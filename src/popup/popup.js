@@ -5,9 +5,43 @@
 import { filterSubdomains } from '../utils/helpers.js';
 
 let currentTab = null;
-let errorDomains = [];
+let blockedDomains = [];
+let loadedDomains = [];
 let groups = [];
 let needsReload = false; // Flag to track if reload is needed
+let activeTabName = 'blocked';
+
+function sortDomainsByCount(domains) {
+  return [...domains].sort((a, b) => (b.count || 0) - (a.count || 0));
+}
+
+function getTotalHits(domains) {
+  return domains.reduce((sum, d) => sum + (d.count || 0), 0);
+}
+
+function escapeHtml(value) {
+  return String(value)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+function shortenUrlForDisplay(url, maxLength = 90) {
+  if (!url || url.length <= maxLength) return url;
+  return `${url.slice(0, maxLength - 1)}…`;
+}
+
+function getDomainUrls(domainObj, source) {
+  if (source === 'blocked') {
+    const urls = (domainObj.errors || []).map(item => item?.url).filter(Boolean);
+    return Array.from(new Set(urls));
+  }
+
+  const urls = Array.isArray(domainObj.urls) ? domainObj.urls.filter(Boolean) : [];
+  return Array.from(new Set(urls));
+}
 
 document.addEventListener('DOMContentLoaded', async () => {
   console.log('[QuickTrickle Popup] Popup loaded');
@@ -24,11 +58,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     // Load groups
     await loadGroups();
     
-    // Load blocked domains
-    await loadBlockedDomains();
+    // Load domains
+    await Promise.all([loadBlockedDomains(), loadLoadedDomains()]);
+    updateTabCounters();
+    renderActiveTab();
     
   } catch (error) {
     console.error('[QuickTrickle Popup] Error initializing popup:', error);
+    renderActiveTab();
   }
 });
 
@@ -77,9 +114,11 @@ function updateGroupSelects() {
   chrome.storage.local.get(['defaultGroup'], (settings) => {
     const defaultGroupId = settings.defaultGroup || '';
     
-    // Update "Add all" select
+    // Update "Add all" selects
     const addAllSelect = document.getElementById('addAllGroupSelect');
+    const addAllLoadedSelect = document.getElementById('addAllLoadedGroupSelect');
     addAllSelect.innerHTML = '<option value="">Select group...</option>';
+    addAllLoadedSelect.innerHTML = '<option value="">Select group...</option>';
     
     groups.forEach(group => {
       const option = document.createElement('option');
@@ -91,6 +130,16 @@ function updateGroupSelects() {
       }
       
       addAllSelect.appendChild(option);
+
+      const loadedOption = document.createElement('option');
+      loadedOption.value = group.id;
+      loadedOption.textContent = group.name;
+
+      if (group.id === defaultGroupId) {
+        loadedOption.selected = true;
+      }
+
+      addAllLoadedSelect.appendChild(loadedOption);
     });
   });
 }
@@ -112,47 +161,133 @@ async function loadBlockedDomains() {
     if (response && response.success && response.errorDomains && response.errorDomains.length > 0) {
       // Apply subdomain filtering
       const filteredDomains = filterSubdomains(response.errorDomains);
-      console.log('[QuickTrickle Popup] Filtered domains:', filteredDomains);
-      
-      errorDomains = filteredDomains;
-      displayDomains(filteredDomains);
+      blockedDomains = sortDomainsByCount(filteredDomains);
+      console.log('[QuickTrickle Popup] Filtered blocked domains:', blockedDomains);
     } else {
-      showEmptyState();
+      blockedDomains = [];
     }
     
   } catch (error) {
     console.error('[QuickTrickle Popup] Error loading blocked domains:', error);
-    showEmptyState();
+    blockedDomains = [];
   }
+}
+
+/**
+ * Load loaded domains from background
+ */
+async function loadLoadedDomains() {
+  if (!currentTab) return;
+
+  try {
+    const response = await chrome.runtime.sendMessage({
+      type: 'GET_TAB_LOADED_DOMAINS',
+      tabId: currentTab.id
+    });
+
+    console.log('[QuickTrickle Popup] GET_TAB_LOADED_DOMAINS response:', response);
+
+    if (response && response.success && response.loadedDomains && response.loadedDomains.length > 0) {
+      const filteredDomains = filterSubdomains(response.loadedDomains);
+      loadedDomains = sortDomainsByCount(filteredDomains);
+      console.log('[QuickTrickle Popup] Filtered loaded domains:', loadedDomains);
+    } else {
+      loadedDomains = [];
+    }
+  } catch (error) {
+    console.error('[QuickTrickle Popup] Error loading loaded domains:', error);
+    loadedDomains = [];
+  }
+}
+
+/**
+ * Update tab counters
+ */
+function updateTabCounters() {
+  document.getElementById('tabBlockedCount').textContent = blockedDomains.length;
+  document.getElementById('tabLoadedCount').textContent = loadedDomains.length;
+  document.getElementById('blockedHits').textContent = getTotalHits(blockedDomains);
+  document.getElementById('loadedHits').textContent = getTotalHits(loadedDomains);
+}
+
+/**
+ * Render currently active tab
+ */
+function renderActiveTab() {
+  const isBlockedTab = activeTabName === 'blocked';
+  const blockedSection = document.getElementById('blockedDomainsSection');
+  const loadedSection = document.getElementById('loadedDomainsSection');
+  const emptyState = document.getElementById('emptyState');
+  const emptyStateText = document.querySelector('.empty-state-text');
+  const tabBlockedBtn = document.getElementById('tabBlocked');
+  const tabLoadedBtn = document.getElementById('tabLoaded');
+
+  tabBlockedBtn.classList.toggle('active', isBlockedTab);
+  tabLoadedBtn.classList.toggle('active', !isBlockedTab);
+
+  const domains = isBlockedTab ? blockedDomains : loadedDomains;
+
+  blockedSection.classList.add('hidden');
+  loadedSection.classList.add('hidden');
+
+  if (domains.length === 0) {
+    emptyState.classList.remove('hidden');
+    emptyStateText.textContent = isBlockedTab ? 'No blocked domains' : 'No loaded domains';
+    return;
+  }
+
+  emptyState.classList.add('hidden');
+
+  if (isBlockedTab) {
+    blockedSection.classList.remove('hidden');
+  } else {
+    loadedSection.classList.remove('hidden');
+  }
+
+  displayDomains(domains, activeTabName);
 }
 
 /**
  * Display domains in UI
  */
-async function displayDomains(domains) {
-  const domainsList = document.getElementById('domainsList');
-  const blockedSection = document.getElementById('blockedDomainsSection');
-  const emptyState = document.getElementById('emptyState');
-  const blockedCount = document.getElementById('blockedCount');
+async function displayDomains(domains, source) {
+  const isBlocked = source === 'blocked';
+  const listId = isBlocked ? 'domainsList' : 'loadedDomainsList';
+  const countId = isBlocked ? 'blockedCount' : 'loadedCount';
+  const domainsList = document.getElementById(listId);
+  const countEl = document.getElementById(countId);
   
   domainsList.innerHTML = '';
-  
-  if (domains.length === 0) {
-    showEmptyState();
-    return;
-  }
   
   // Get default group from settings
   const settings = await chrome.storage.local.get(['defaultGroup']);
   const defaultGroupId = settings.defaultGroup || '';
-  
-  // Show section
-  blockedSection.classList.remove('hidden');
-  emptyState.classList.add('hidden');
-  blockedCount.textContent = domains.length;
+  countEl.textContent = domains.length;
   
   domains.forEach((domainObj, index) => {
     const domain = domainObj.domain;
+    const domainUrls = getDomainUrls(domainObj, source);
+    const urlListTitle = source === 'blocked' ? 'Failed URLs' : 'Loaded URLs';
+    const urlItems = domainUrls
+      .map(url => {
+        const safeUrl = escapeHtml(url);
+        const shortSafeUrl = escapeHtml(shortenUrlForDisplay(url));
+        return `
+          <li class="domain-url-item" title="${safeUrl}">
+            <span class="domain-url-text">${shortSafeUrl}</span>
+            <button class="copy-url-btn" data-url="${safeUrl}" title="Copy full URL">Copy</button>
+          </li>
+        `;
+      })
+      .join('');
+    const detailsHtml = domainUrls.length > 0
+      ? `
+      <details class="domain-details">
+        <summary>${urlListTitle} (${domainUrls.length})</summary>
+        <ul class="domain-url-list">${urlItems}</ul>
+      </details>
+    `
+      : '';
     
     const domainItem = document.createElement('div');
     domainItem.className = 'domain-item';
@@ -170,31 +305,52 @@ async function displayDomains(domains) {
     
     domainItem.innerHTML = `
       <div class="domain-header">
-        <div class="domain-name">${domain}</div>
+        <div class="domain-name">${domain} <span class="domain-hit-count" title="Number of requests">(${domainObj.count || 0})</span></div>
         <div class="domain-controls">
-          <select class="group-select" data-domain="${domain}">
+          <select class="group-select" data-domain="${domain}" data-source="${source}">
             ${groupOptions}
           </select>
-          <button class="btn btn-primary add-domain-btn" data-domain="${domain}">➕ Add</button>
+          <button class="btn btn-primary add-domain-btn" data-domain="${domain}" data-source="${source}">➕ Add</button>
         </div>
       </div>
+      ${detailsHtml}
     `;
     
     domainsList.appendChild(domainItem);
   });
   
   // Add event listeners for "Add" buttons
-  document.querySelectorAll('.add-domain-btn').forEach(btn => {
+  document.querySelectorAll(`#${listId} .add-domain-btn`).forEach(btn => {
     btn.addEventListener('click', handleAddDomain);
+  });
+
+  // Add event listeners for URL copy buttons
+  document.querySelectorAll(`#${listId} .copy-url-btn`).forEach(btn => {
+    btn.addEventListener('click', handleCopyUrl);
   });
 }
 
 /**
- * Show empty state
+ * Copy URL from details list
  */
-function showEmptyState() {
-  document.getElementById('blockedDomainsSection').classList.add('hidden');
-  document.getElementById('emptyState').classList.remove('hidden');
+async function handleCopyUrl(event) {
+  event.preventDefault();
+  event.stopPropagation();
+
+  const btn = event.currentTarget;
+  const url = btn.dataset.url;
+  if (!url) return;
+
+  try {
+    await navigator.clipboard.writeText(url);
+    const originalText = btn.textContent;
+    btn.textContent = 'Copied';
+    setTimeout(() => {
+      btn.textContent = originalText;
+    }, 1000);
+  } catch (error) {
+    console.error('[QuickTrickle Popup] Failed to copy URL:', error);
+  }
 }
 
 /**
@@ -203,7 +359,8 @@ function showEmptyState() {
 async function handleAddDomain(event) {
   const btn = event.target;
   const domain = btn.dataset.domain;
-  const selectEl = document.querySelector(`.group-select[data-domain="${domain}"]`);
+  const source = btn.dataset.source || 'blocked';
+  const selectEl = document.querySelector(`.group-select[data-domain="${domain}"][data-source="${source}"]`);
   const groupId = selectEl.value;
   
   if (!groupId) {
@@ -237,7 +394,7 @@ async function handleAddDomain(event) {
       
       // Remove from list after 1 second
       setTimeout(() => {
-        removeDomainFromList(domain);
+        removeDomainFromList(domain, source);
       }, 1000);
       return;
     }
@@ -246,7 +403,7 @@ async function handleAddDomain(event) {
     await addDomainToAPI(domain, group.id);
     
     // Remove domain from list
-    removeDomainFromList(domain);
+    removeDomainFromList(domain, source);
     
     btn.textContent = '✓';
     btn.classList.remove('btn-primary');
@@ -273,14 +430,15 @@ async function handleAddDomain(event) {
 }
 
 /**
- * Handle "Add all" button
+ * Handle "Add all" button for source list
  */
-async function handleAddAll() {
-  const selectEl = document.getElementById('addAllGroupSelect');
+async function handleAddAllForSource(source) {
+  const isBlocked = source === 'blocked';
+  const selectEl = document.getElementById(isBlocked ? 'addAllGroupSelect' : 'addAllLoadedGroupSelect');
   const groupId = selectEl.value;
   
   if (!groupId) {
-    alert('Please select a group to add all domains');
+    alert('Please select a group');
     return;
   }
   
@@ -295,7 +453,7 @@ async function handleAddAll() {
     (group.rules || []).map(rule => rule.rule).filter(r => r)
   );
   
-  const btn = document.getElementById('addAllBtn');
+  const btn = document.getElementById(isBlocked ? 'addAllBtn' : 'addAllLoadedBtn');
   btn.disabled = true;
   btn.textContent = '⏳ Adding...';
   
@@ -303,20 +461,22 @@ async function handleAddAll() {
   let skippedCount = 0;
   let errorCount = 0;
   
-  for (const domainObj of errorDomains) {
+  const sourceDomains = isBlocked ? blockedDomains : loadedDomains;
+
+  for (const domainObj of sourceDomains) {
     const domain = domainObj.domain;
     
     // Check if domain already exists
     if (existingRules.has(domain)) {
       console.log('[QuickTrickle Popup] Domain already exists, skipping:', domain);
-      removeDomainFromList(domain);
+      removeDomainFromList(domain, source);
       skippedCount++;
       continue;
     }
     
     try {
       await addDomainToAPI(domain, group.id);
-      removeDomainFromList(domain);
+      removeDomainFromList(domain, source);
       existingRules.add(domain);
       successCount++;
     } catch (error) {
@@ -359,6 +519,14 @@ async function handleAddAll() {
   }, 3000);
 }
 
+async function handleAddAllBlocked() {
+  await handleAddAllForSource('blocked');
+}
+
+async function handleAddAllLoaded() {
+  await handleAddAllForSource('loaded');
+}
+
 /**
  * Add domain via API
  */
@@ -381,22 +549,23 @@ async function addDomainToAPI(domain, groupId) {
 /**
  * Remove domain from list
  */
-function removeDomainFromList(domain) {
-  const domainItem = document.querySelector(`.domain-item[data-domain="${domain}"]`);
+function removeDomainFromList(domain, source) {
+  const listId = source === 'blocked' ? 'domainsList' : 'loadedDomainsList';
+  const domainItem = document.querySelector(`#${listId} .domain-item[data-domain="${domain}"]`);
   if (domainItem) {
     domainItem.remove();
   }
   
-  // Remove from array
-  errorDomains = errorDomains.filter(d => d.domain !== domain);
-  
-  // Update counter
-  document.getElementById('blockedCount').textContent = errorDomains.length;
-  
-  // Show empty state if all domains removed
-  if (errorDomains.length === 0) {
-    showEmptyState();
+  if (source === 'blocked') {
+    blockedDomains = blockedDomains.filter(d => d.domain !== domain);
+    blockedDomains = sortDomainsByCount(blockedDomains);
+  } else {
+    loadedDomains = loadedDomains.filter(d => d.domain !== domain);
+    loadedDomains = sortDomainsByCount(loadedDomains);
   }
+
+  updateTabCounters();
+  renderActiveTab();
 }
 
 /**
@@ -404,12 +573,39 @@ function removeDomainFromList(domain) {
  */
 function setupEventListeners() {
   // Settings button
-  document.getElementById('settingsBtn').addEventListener('click', () => {
-    chrome.tabs.create({ url: chrome.runtime.getURL('src/settings/settings.html') });
-  });
+  document.getElementById('settingsBtn').addEventListener('click', openSettingsPage);
   
-  // "Add all" button
-  document.getElementById('addAllBtn').addEventListener('click', handleAddAll);
+  // Tabs
+  document.getElementById('tabBlocked').addEventListener('click', () => {
+    activeTabName = 'blocked';
+    renderActiveTab();
+  });
+
+  document.getElementById('tabLoaded').addEventListener('click', () => {
+    activeTabName = 'loaded';
+    renderActiveTab();
+  });
+
+  // "Add all" buttons
+  document.getElementById('addAllBtn').addEventListener('click', handleAddAllBlocked);
+  document.getElementById('addAllLoadedBtn').addEventListener('click', handleAddAllLoaded);
+}
+
+/**
+ * Open settings page with fallback
+ */
+async function openSettingsPage() {
+  try {
+    await chrome.tabs.create({ url: chrome.runtime.getURL('src/settings/settings.html') });
+  } catch (error) {
+    console.warn('[QuickTrickle Popup] tabs.create failed, fallback to openOptionsPage:', error);
+    try {
+      await chrome.runtime.openOptionsPage();
+    } catch (fallbackError) {
+      console.error('[QuickTrickle Popup] Failed to open settings page:', fallbackError);
+      alert('Failed to open settings page');
+    }
+  }
 }
 
 console.log('[QuickTrickle Popup] Script loaded');

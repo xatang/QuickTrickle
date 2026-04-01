@@ -16,9 +16,15 @@
   </div>
 
   <div class="content">
+    <!-- Tabs -->
+    <div class="tabs">
+      <button id="tabBlocked" class="tab-btn active">⚠️ Blocked (<span id="tabBlockedCount">0</span>)</button>
+      <button id="tabLoaded" class="tab-btn">🌐 Loaded (<span id="tabLoadedCount">0</span>)</button>
+    </div>
+
     <!-- Blocked domains section -->
     <div id="blockedDomainsSection" class="section hidden">
-      <div class="section-title">⚠️ Blocked domains (<span id="blockedCount">0</span>)</div>
+      <div class="section-title">⚠️ Blocked domains (<span id="blockedCount">0</span> domains • <span id="blockedHits">0</span> hits)</div>
       <div id="domainsList"></div>
       
       <!-- Add all button -->
@@ -27,6 +33,20 @@
           <option value="">Select group...</option>
         </select>
         <button class="btn btn-success" id="addAllBtn">➕ Add all</button>
+      </div>
+    </div>
+
+    <!-- Loaded domains section -->
+    <div id="loadedDomainsSection" class="section hidden">
+      <div class="section-title loaded">🌐 Loaded domains (<span id="loadedCount">0</span> domains • <span id="loadedHits">0</span> hits)</div>
+      <div id="loadedDomainsList"></div>
+
+      <!-- Add all loaded button -->
+      <div class="add-all-container" id="addAllLoadedContainer">
+        <select id="addAllLoadedGroupSelect" class="add-all-select">
+          <option value="">Select group...</option>
+        </select>
+        <button class="btn btn-success" id="addAllLoadedBtn">➕ Add all</button>
       </div>
     </div>
 

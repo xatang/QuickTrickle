@@ -71,6 +71,29 @@ body {
   margin-bottom: 20px;
 }
 
+.tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.tab-btn {
+  flex: 1;
+  border: 1px solid #d7d7d7;
+  background: #f7f7f7;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tab-btn.active {
+  color: #fff;
+  border-color: #667eea;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+
 .section-title {
   font-size: 14px;
   font-weight: 600;
@@ -80,6 +103,11 @@ body {
   background: #fff3cd;
   border-radius: 6px;
   border-left: 3px solid #ffc107;
+}
+
+.section-title.loaded {
+  background: #e7f4ff;
+  border-left-color: #3d8bfd;
 }
 
 .domain-item {
@@ -109,6 +137,67 @@ body {
   font-size: 13px;
   flex: 1;
   word-break: break-all;
+}
+
+.domain-hit-count {
+  font-size: 11px;
+  color: #6b7280;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.domain-details {
+  margin-top: 8px;
+  border-top: 1px dashed #e5e7eb;
+  padding-top: 6px;
+}
+
+.domain-details summary {
+  font-size: 11px;
+  color: #4b5563;
+  cursor: pointer;
+  user-select: none;
+}
+
+.domain-url-list {
+  margin-top: 6px;
+  margin-left: 16px;
+  max-height: 120px;
+  overflow-y: auto;
+}
+
+.domain-url-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: #374151;
+  line-height: 1.4;
+  margin-bottom: 4px;
+}
+
+.domain-url-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.copy-url-btn {
+  border: 1px solid #d1d5db;
+  background: #f9fafb;
+  color: #374151;
+  border-radius: 4px;
+  padding: 2px 6px;
+  font-size: 10px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.copy-url-btn:hover {
+  background: #eef2ff;
+  border-color: #a5b4fc;
 }
 
 .domain-controls {

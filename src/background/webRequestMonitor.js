@@ -18,6 +18,8 @@ export const processingDomains = new Set(); // Domains currently being processed
 
 // Callback for domain errors
 let domainErrorCallback = null;
+let isMonitorInitialized = false;
+let timeoutCheckTimer = null;
 
 /**
  * Set callback for domain errors
@@ -32,6 +34,11 @@ export function setDomainErrorCallback(callback) {
 export function initializeWebRequestMonitor() {
   if (!chrome.webRequest) {
     log('webRequest API not available');
+    return;
+  }
+
+  if (isMonitorInitialized) {
+    log('webRequest monitoring already initialized, skipping');
     return;
   }
   
@@ -49,6 +56,12 @@ export function initializeWebRequestMonitor() {
     { urls: ['<all_urls>'] },
     ['responseHeaders']
   );
+
+  // Track redirects (some redirects should be treated as completed)
+  chrome.webRequest.onBeforeRedirect.addListener(
+    handleRequestRedirected,
+    { urls: ['<all_urls>'] }
+  );
   
   // Track successful completion
   chrome.webRequest.onCompleted.addListener(
@@ -63,7 +76,8 @@ export function initializeWebRequestMonitor() {
   );
   
   // Check for request timeouts periodically
-  setInterval(checkRequestTimeouts, 1000);
+  timeoutCheckTimer = setInterval(checkRequestTimeouts, 1000);
+  isMonitorInitialized = true;
   
   log('webRequest monitoring activated');
 }
@@ -118,6 +132,19 @@ function handleRequestCompleted(details) {
 }
 
 /**
+ * Handle request redirected
+ * Redirects to data:/about: are considered completed
+ */
+function handleRequestRedirected(details) {
+  const url = details.redirectUrl;
+  if (!url) return;
+
+  if (url.startsWith('data:') || url.startsWith('about:')) {
+    handleRequestCompleted(details);
+  }
+}
+
+/**
  * Handle request error - main error detection
  */
 function handleRequestError(details) {
@@ -128,6 +155,14 @@ function handleRequestError(details) {
   
   // Filter errors (based on ZeroOmega logic)
   if (shouldIgnoreError(details)) {
+    return;
+  }
+
+  // ERR_ABORTED is noisy: only treat as timeoutAbort if request actually timed out
+  if (details.error === 'net::ERR_ABORTED') {
+    if (reqInfo && reqInfo.timeoutCalled && !reqInfo.noTimeout && tabInfo[details.tabId]) {
+      updateTabRequestInfo(details.tabId, 'timeoutAbort', details);
+    }
     return;
   }
   
@@ -155,6 +190,7 @@ function createNewTabInfo() {
     errorCount: 0,
     doneCount: 0,
     errorDomains: {}, // domain -> {count, errors: []}
+    loadedDomains: {}, // domain -> {count, urls: []}
     summary: {}
   };
 }
@@ -281,6 +317,43 @@ function updateTabRequestInfo(tabId, status, details) {
       
     } catch (e) {
       logError('Error parsing URL:', details.url, e);
+    }
+  }
+
+  // Track successfully loaded domains
+  if (category === 'done') {
+    try {
+      if (!details.url) return;
+
+      const urlObj = new URL(details.url);
+      const hostname = urlObj.hostname;
+      const baseDomain = getBaseDomain(hostname);
+
+      // Skip invalid/partial values
+      if (!baseDomain || baseDomain.length < 3 || /^\d+\.\d+$/.test(baseDomain)) {
+        return;
+      }
+
+      // Skip localhost and local IPs
+      if (hostname === 'localhost' || /^127\./.test(hostname) ||
+          /^(10\.|172\.(1[6-9]|2[0-9]|3[01])\.|192\.168\.)/.test(hostname)) {
+        return;
+      }
+
+      if (!info.loadedDomains[baseDomain]) {
+        info.loadedDomains[baseDomain] = {
+          count: 0,
+          urls: []
+        };
+      }
+
+      info.loadedDomains[baseDomain].count++;
+      const urls = info.loadedDomains[baseDomain].urls;
+      if (urls.length < 10) {
+        urls.push(details.url);
+      }
+    } catch (e) {
+      logError('Error parsing loaded domain URL:', details.url, e);
     }
   }
 }

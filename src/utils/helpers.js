@@ -2,13 +2,26 @@
  * Utility functions for QuickTrickle extension
  */
 
+import { getDomain } from '../vendor/tldts.esm.min.js';
+
 /**
  * Get base domain from hostname (removes subdomains)
  * Example: rr5---sn-4g5ednd7.googlevideo.com -> googlevideo.com
+ * Uses PSL-aware parser (tldts) for accurate eTLD+1 extraction
  * @param {string} hostname - Full hostname
  * @returns {string} Base domain
  */
 export function getBaseDomain(hostname) {
+  if (!hostname || typeof hostname !== 'string') {
+    return hostname;
+  }
+
+  hostname = hostname.toLowerCase();
+
+  if (hostname === 'localhost') {
+    return hostname;
+  }
+
   // Check if it's an IP address (IPv4)
   if (/^(\d{1,3}\.){3}\d{1,3}$/.test(hostname)) {
     return hostname; // Return IP as-is
@@ -19,14 +32,15 @@ export function getBaseDomain(hostname) {
     return hostname; // Return IPv6 as-is
   }
   
-  const parts = hostname.split('.');
-  
-  // For domains with 2+ parts, take last 2 parts
-  if (parts.length >= 2) {
-    return parts.slice(-2).join('.');
-  }
-  
-  return hostname;
+  const parsedDomain = getDomain(hostname, {
+    allowPrivateDomains: true,
+    detectIp: true,
+    validateHostname: false
+  });
+
+  // getDomain returns null for unknown/invalid hostnames.
+  // In that case keep previous behavior and return hostname as-is.
+  return parsedDomain || hostname;
 }
 
 /**
@@ -40,6 +54,8 @@ export function filterSubdomains(domains) {
   domains.forEach(domainObj => {
     const domain = domainObj.domain;
     const baseDomain = getBaseDomain(domain);
+    const sourceErrors = Array.isArray(domainObj.errors) ? domainObj.errors : [];
+    const sourceUrls = Array.isArray(domainObj.urls) ? domainObj.urls : [];
     
     // If base domain already exists, merge the data
     if (!domainMap.has(baseDomain)) {
@@ -47,13 +63,15 @@ export function filterSubdomains(domains) {
         domain: baseDomain,
         original: domain,
         count: domainObj.count || 0,
-        errors: domainObj.errors || []
+        errors: sourceErrors,
+        urls: sourceUrls
       });
     } else {
       // Increase error count for base domain
       const existing = domainMap.get(baseDomain);
       existing.count += domainObj.count || 0;
-      existing.errors = existing.errors.concat(domainObj.errors || []);
+      existing.errors = existing.errors.concat(sourceErrors);
+      existing.urls = existing.urls.concat(sourceUrls);
     }
   });
   
