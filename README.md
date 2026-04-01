@@ -19,7 +19,7 @@
 
 ### 🎯 Core Functionality
 - **Automatic Domain Detection**: Monitors network requests and detects blocked domains in real-time
-- **Smart Domain Filtering**: Automatically filters out subdomains, local networks, and IP addresses
+- **Smart Domain Filtering**: PSL-aware domain parsing for more accurate base domain detection
 - **Manual & Auto Mode**: Choose between manual approval or fully automatic domain addition
 
 ### 🚀 Auto-Add Mode
@@ -28,9 +28,12 @@
 - **Smart URL Recovery**: Automatically navigates to the intended URL even when the page fails to load
 
 ### 🎨 User Interface
-- **Clean Popup Interface**: View all blocked domains with one click
+- **Dual Tabs in Popup**: Separate **Blocked** and **Loaded** domain views
 - **Group Selection**: Choose different MT groups for different domains
-- **Add All Feature**: Bulk add multiple domains at once
+- **Add All Feature**: Bulk add domains in both tabs
+- **Domain Metrics**: Per-domain hit counters + total hits per tab
+- **Expandable URL Details**: Expand each domain to inspect URLs (failed/loaded)
+- **Long URL UX**: Truncated display with one-click copy for full URL
 - **Visual Feedback**: Real-time status updates with badges and notifications
 
 ### ⚙️ Customization
@@ -38,6 +41,7 @@
 - **Default Group Selection**: Set your preferred MT group for quick access
 - **Debug Mode**: Enable detailed logging for troubleshooting
 - **API Configuration**: Connect to your Keenetic router's API
+- **Resilient Settings Access**: Popup Settings button has fallback open mode
 
 ## 📋 Requirements
 
@@ -91,7 +95,7 @@
 1. Visit a website with blocked domains
 2. Extension badge shows the number of blocked domains
 3. Click the extension icon to open popup
-4. Review detected domains
+4. Review domains in **Blocked** and **Loaded** tabs
 5. Select MT group for each domain (or use default)
 6. Click **➕ Add** to add individual domains
 7. Or click **➕ Add all** to add all domains at once
@@ -128,6 +132,10 @@ QuickTrickle/
 │   └── utils/
 │       ├── apiClient.js        # MT API communication
 │       └── helpers.js          # Utility functions
+│   └── vendor/
+│       └── tldts.esm.min.js    # Vendored PSL parser for domain extraction
+├── package.json
+├── package-lock.json
 └── README.md
 ```
 
@@ -135,7 +143,7 @@ QuickTrickle/
 
 #### 📡 Background Service Worker
 - **background.js**: Coordinates between webRequest monitor and UI
-- **webRequestMonitor.js**: Tracks network requests and detects errors
+- **webRequestMonitor.js**: Tracks both failed and loaded domains, with improved error precision
 - Implements debounced reload logic
 - Manages badge updates and notifications
 
@@ -148,7 +156,7 @@ QuickTrickle/
 - **apiClient.js**: Handles all communication with MT API
 - Fetches groups and rules
 - Adds domains to MT groups
-- Error handling and validation
+- Error handling, validation, and request timeouts
 
 #### 🛠️ Utilities
 - **helpers.js**: Domain filtering, logging, error detection
@@ -169,6 +177,27 @@ QuickTrickle intelligently filters domains:
   - Local networks: `localhost`, `10.x.x.x`, `192.168.x.x`
   - Partial IPs: `0.1`, `1.2`
   - Chrome internal: `chrome://`, `chrome-extension://`
+
+### Blocked vs Loaded Tabs
+
+- **Blocked tab**: domains with failed requests (good for obvious blocking cases)
+- **Loaded tab**: domains that load but may still require MT routing (geo/quality cases)
+- Both tabs support per-domain add and **Add all**
+- Sorting is by hit count (descending) to prioritize impact
+
+### Request Precision Improvements
+
+- Handles redirects (`data:`/`about:`) more accurately
+- Reduces noisy `ERR_ABORTED` false positives
+- Tracks loaded domains for manual routing decisions
+- Prevents duplicate webRequest monitor initialization
+
+### URL Inspection
+
+- Expand each domain to inspect related URLs
+- Blocked tab shows failed URLs
+- Loaded tab shows loaded URLs
+- Long URLs are truncated for readability and can be copied with one click
 
 ### Debounced Reload System
 
@@ -209,7 +238,6 @@ All settings are stored locally using `chrome.storage.local`:
 QuickTrickle requires the following permissions:
 
 - **`webRequest`**: Monitor network requests to detect blocked domains
-- **`webRequestBlocking`**: (Not used, but registered for future features)
 - **`storage`**: Save extension settings locally
 - **`tabs`**: Reload tabs after adding domains
 - **`<all_urls>`**: Monitor requests on all websites
@@ -236,6 +264,10 @@ QuickTrickle requires the following permissions:
 - Check API connectivity
 - Verify group has permission to add rules
 
+**Settings button does not open from popup**
+- Reload extension once in `chrome://extensions/`
+- Popup now uses fallback settings opening mode if direct tab creation fails
+
 **Page doesn't reload after adding**
 - Check reload settings are enabled
 - Look for errors in console (with debug enabled)
@@ -261,6 +293,10 @@ QuickTrickle requires the following permissions:
 ### Building
 
 No build process required! The extension runs directly from source.
+
+Notes:
+- `node_modules/` is ignored by git and not required at runtime.
+- PSL domain parsing is bundled as a vendored file in `src/vendor/tldts.esm.min.js`.
 
 For development:
 1. Make changes to source files
