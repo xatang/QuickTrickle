@@ -19,6 +19,40 @@ const reloadTimers = {}; // tabId -> timeout
 const tabUrls = {}; // tabId -> last URL before error
 const RELOAD_DELAY = 1000; // 1 second delay
 
+// Default extension settings
+const DEFAULT_SETTINGS = {
+  autoAddEnabled: false,
+  apiBase: 'http://my.keenetic.net:8080/api/v1',
+  defaultGroup: '',
+  autoAddGroup: '',
+  reloadAfterManual: true,
+  reloadAfterAuto: true,
+  enableLogging: false
+};
+
+/**
+ * Ensure default settings exist without overwriting user-saved values
+ */
+async function ensureDefaultSettings() {
+  try {
+    const current = await chrome.storage.local.get(Object.keys(DEFAULT_SETTINGS));
+    const missing = {};
+
+    for (const [key, value] of Object.entries(DEFAULT_SETTINGS)) {
+      if (current[key] === undefined) {
+        missing[key] = value;
+      }
+    }
+
+    if (Object.keys(missing).length > 0) {
+      await chrome.storage.local.set(missing);
+      log('Applied missing default settings:', Object.keys(missing));
+    }
+  } catch (error) {
+    logError('Failed to initialize default settings:', error);
+  }
+}
+
 /**
  * Handle domain error notification from webRequestMonitor
  */
@@ -83,17 +117,9 @@ function scheduleTabReload(tabId) {
 // Initialize on install
 chrome.runtime.onInstalled.addListener((details) => {
   log('Extension installed, reason:', details.reason);
-  
-  // Set default settings
-  chrome.storage.local.set({
-    autoAddEnabled: false,
-    apiBase: 'http://my.keenetic.net:8080/api/v1',
-    defaultGroup: '', // Empty by default - user must select
-    autoAddGroup: '',
-    reloadAfterManual: true,
-    reloadAfterAuto: true,
-    enableLogging: false // Logging disabled by default
-  });
+
+  // Set defaults only for missing keys (do not overwrite user settings)
+  ensureDefaultSettings();
   
   // Open settings page on first install
   if (details.reason === 'install') {
@@ -107,6 +133,7 @@ chrome.runtime.onInstalled.addListener((details) => {
 });
 
 // Initialize on startup
+ensureDefaultSettings();
 initializeWebRequestMonitor();
 
 // Handle tab close

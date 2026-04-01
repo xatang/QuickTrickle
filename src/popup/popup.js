@@ -11,6 +11,10 @@ let needsReload = false; // Flag to track if reload is needed
 
 document.addEventListener('DOMContentLoaded', async () => {
   console.log('[QuickTrickle Popup] Popup loaded');
+
+  // Setup UI listeners first so Settings can always be opened,
+  // even if API requests are slow/unavailable
+  setupEventListeners();
   
   try {
     // Get current tab
@@ -22,9 +26,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     
     // Load blocked domains
     await loadBlockedDomains();
-    
-    // Setup event listeners
-    setupEventListeners();
     
   } catch (error) {
     console.error('[QuickTrickle Popup] Error initializing popup:', error);
