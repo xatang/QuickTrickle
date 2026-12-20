@@ -20,6 +20,6 @@
   },
   "homepage": "https://github.com/xatang/QuickTrickle#readme",
   "dependencies": {
-    "tldts": "^7.0.27"
+    "tldts": "^7.6.9"
   }
 }
