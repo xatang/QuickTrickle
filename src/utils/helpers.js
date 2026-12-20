@@ -153,3 +153,77 @@ export async function log(message, ...args) {
 export function logError(message, ...args) {
   console.error(`[QuickTrickle] ${message}`, ...args);
 }
+
+/**
+ * Check if a domain matches a single MagiTrickle rule
+ * @param {string} domain - Lowercase hostname or base domain
+ * @param {Object} ruleObj - { type, rule, enable }
+ * @returns {boolean}
+ */
+export function matchesRule(domain, ruleObj) {
+  if (!domain || !ruleObj || ruleObj.enable === false || !ruleObj.rule) {
+    return false;
+  }
+
+  const target = domain.toLowerCase().replace(/\.$/, '');
+  const pattern = String(ruleObj.rule).trim().toLowerCase().replace(/\.$/, '');
+  if (!pattern) return false;
+
+  const type = (ruleObj.type || 'namespace').toLowerCase();
+
+  if (type === 'namespace') {
+    return target === pattern || target.endsWith(`.${pattern}`);
+  }
+  if (type === 'domain') {
+    return target === pattern;
+  }
+  if (type === 'wildcard') {
+    try {
+      const escaped = pattern
+        .replace(/[.+^${}()|[\]\\]/g, '\\$&')
+        .replace(/\*/g, '.*')
+        .replace(/\?/g, '.');
+      return new RegExp(`^${escaped}$`, 'i').test(target);
+    } catch {
+      return false;
+    }
+  }
+  if (type === 'regex') {
+    try {
+      return new RegExp(ruleObj.rule, 'i').test(target);
+    } catch {
+      return false;
+    }
+  }
+
+  return false;
+}
+
+/**
+ * Find the first enabled MagiTrickle group matching the given domain
+ * @param {string} domain
+ * @param {Array} groups
+ * @returns {{ kind: string, id: string, name: string, interface: string, ruleId: string, ruleType: string, rule: string } | null}
+ */
+export function findMatchingGroupRule(domain, groups) {
+  if (!domain || !Array.isArray(groups)) return null;
+
+  for (const group of groups) {
+    if (!group || group.enable === false || !Array.isArray(group.rules)) continue;
+    for (const ruleObj of group.rules) {
+      if (matchesRule(domain, ruleObj)) {
+        return {
+          kind: 'group',
+          id: group.id,
+          name: group.name,
+          interface: group.interface || '',
+          ruleId: ruleObj.id || '',
+          ruleType: ruleObj.type || 'namespace',
+          rule: ruleObj.rule
+        };
+      }
+    }
+  }
+
+  return null;
+}

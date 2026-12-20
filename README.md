@@ -2,14 +2,18 @@
 
 **QuickTrickle** is a Chrome extension that automatically detects blocked domains and seamlessly adds them to your Keenetic router's MyTrickle (MT) service. Say goodbye to manual domain management and hello to uninterrupted browsing!
 
-![Version](https://img.shields.io/badge/version-1.0.0-blue)
+![Version](https://img.shields.io/badge/version-1.1.0-blue)
 ![Manifest](https://img.shields.io/badge/manifest-v3-orange)
+[![CI](https://github.com/xatang/QuickTrickle/actions/workflows/ci.yml/badge.svg)](https://github.com/xatang/QuickTrickle/actions/workflows/ci.yml)
 
 ## 📸 Screenshots
 
 <div align="center">
   <img src="screenshots/popout.png" alt="QuickTrickle Popup" width="400"/>
-  <p><em>Popup interface - View and manage blocked domains</em></p>
+  <p><em>Popup interface - Blocked & Loaded domains with routing badges and DNS diagnostics</em></p>
+
+  <img src="screenshots/journal.png" alt="QuickTrickle DNS Journal" width="400"/>
+  <p><em>Live DNS Journal tab - Monitor LAN/app DNS queries, filter by This PC, and add domains in one click</em></p>
   
   <img src="screenshots/settings.png" alt="QuickTrickle Settings" width="600"/>
   <p><em>Settings page - Configure API, groups, and behavior</em></p>
@@ -28,12 +32,17 @@
 - **Smart URL Recovery**: Automatically navigates to the intended URL even when the page fails to load
 
 ### 🎨 User Interface
-- **Dual Tabs in Popup**: Separate **Blocked** and **Loaded** domain views
-- **Group Selection**: Choose different MT groups for different domains
-- **Add All Feature**: Bulk add domains in both tabs
-- **Domain Metrics**: Per-domain hit counters + total hits per tab
-- **Expandable URL Details**: Expand each domain to inspect URLs (failed/loaded)
-- **Long URL UX**: Truncated display with one-click copy for full URL
+- **Three Tabs in Popup**: Separate **Blocked**, **Loaded**, and live **Journal** views with sticky tabs and controls
+- **Routing Status Badges**: Shows whether each domain is already routed (`● Group`) or going `Direct` (combining MagiTrickle's DNS Journal matches—including subscriptions—with local rule checks across all enabled groups)
+- **Hide Routed Filter**: Quickly hide already-routed domains in Blocked and Loaded tabs
+- **DNS Diagnostics**: Displays DNS response code (`NOERROR`, `NXDOMAIN`, etc.) and resolved IPs inside expandable domain details
+- **Live DNS Journal Tab** *(MagiTrickle 0.9+)*:
+  - Streams `/api/v1/dns/journal` via SSE only while the popup is open (zero idle connections in the background)
+  - Auto-detects **This PC** LAN IP by correlating current tab domains with DNS queries (stored locally per machine) + click any client IP to filter
+  - Search by domain, client IP, group, or resolved IP; filter by `All / Direct / Routed`; Pause/Resume and Clear controls
+  - One-click `+` add for desktop apps, games, or other LAN devices directly from the popup
+- **Group Selection & Add All**: Choose different MT groups per domain or bulk add visible domains with automatic persistence (`?save=true`)
+- **Domain Metrics & URL Inspection**: Per-domain hit counters, expandable failed/loaded URLs, and one-click copy for long URLs
 - **Visual Feedback**: Real-time status updates with badges and notifications
 
 ### ⚙️ Customization
@@ -46,7 +55,7 @@
 ## 📋 Requirements
 
 - **Browser**: Google Chrome or Microsoft Edge (Chromium-based)
-- **Router**: Keenetic router with MyTrickle service enabled
+- **Router**: Keenetic router with MagiTrickle service enabled (`0.9+` recommended for the live DNS Journal tab; older versions work with Blocked/Loaded tabs)
 - **API Access**: MT API endpoint accessible from your network
 
 ## 🔧 Installation
@@ -155,11 +164,12 @@ QuickTrickle/
 #### 🔌 API Client
 - **apiClient.js**: Handles all communication with MT API
 - Fetches groups and rules
-- Adds domains to MT groups
+- Adds domains to MT groups with disk persistence (`?save=true`)
+- Connects to `/api/v1/dns/journal` SSE stream while the popup is open
 - Error handling, validation, and request timeouts
 
 #### 🛠️ Utilities
-- **helpers.js**: Domain filtering, logging, error detection
+- **helpers.js**: Domain filtering, local rule matching (`namespace`, `domain`, `wildcard`, `regex`), logging, error detection
 - Smart subdomain filtering
 - IP address detection and filtering
 - Local network filtering
@@ -178,12 +188,12 @@ QuickTrickle intelligently filters domains:
   - Partial IPs: `0.1`, `1.2`
   - Chrome internal: `chrome://`, `chrome-extension://`
 
-### Blocked vs Loaded Tabs
+### Blocked, Loaded & Journal Tabs
 
-- **Blocked tab**: domains with failed requests (good for obvious blocking cases)
-- **Loaded tab**: domains that load but may still require MT routing (geo/quality cases)
-- Both tabs support per-domain add and **Add all**
-- Sorting is by hit count (descending) to prioritize impact
+- **Blocked tab**: domains with failed requests, routing badges, DNS diagnostics, and `Hide routed` filter
+- **Loaded tab**: domains that load but may still require MT routing (geo/quality cases), with routing badges and `Hide routed` filter
+- **Journal tab**: live router DNS stream (`/api/v1/dns/journal`) for troubleshooting and adding domains from non-browser apps or other LAN devices, with auto-detected **This PC** client filter
+- Blocked and Loaded tabs support per-domain add and **Add all**, sorted by hit count (descending)
 
 ### Request Precision Improvements
 
@@ -229,7 +239,9 @@ All settings are stored locally using `chrome.storage.local`:
   autoAddGroup: '',
   reloadAfterManual: true,
   reloadAfterAuto: true,
-  enableLogging: false
+  enableLogging: false,
+  myClientIp: '192.168.1.42',      // auto-detected per machine for Journal filter
+  journalClientFilter: 'all'       // 'all' | 'this_pc' | '<client-ip>'
 }
 ```
 
@@ -300,6 +312,12 @@ Notes:
 
 For development:
 1. Make changes to source files
-2. Go to `chrome://extensions/`
-3. Click reload icon on QuickTrickle card
-4. Test changes
+2. Run tests locally: `npm test`
+3. Package a release zip: `npm run pack` (outputs `dist/QuickTrickle-v<version>.zip`)
+4. Go to `chrome://extensions/` and click the reload icon on QuickTrickle
+
+### Releases
+
+1. Bump `version` in both `manifest.json` and `package.json`
+2. Merge to `main` via Pull Request (CI must pass)
+3. Tag and push `vX.Y.Z` (e.g. `git tag v1.1.0 && git push origin v1.1.0`) — GitHub Actions automatically verifies the version, runs tests, builds the `.zip` + `SHA256SUMS.txt`, and publishes a GitHub Release.

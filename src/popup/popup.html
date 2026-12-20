@@ -15,16 +15,27 @@
     <button class="settings-btn" id="settingsBtn" title="Settings">⚙️</button>
   </div>
 
-  <div class="content">
-    <!-- Tabs -->
+  <div class="tabs-bar">
     <div class="tabs">
       <button id="tabBlocked" class="tab-btn active">⚠️ Blocked (<span id="tabBlockedCount">0</span>)</button>
       <button id="tabLoaded" class="tab-btn">🌐 Loaded (<span id="tabLoadedCount">0</span>)</button>
+      <button id="tabJournal" class="tab-btn">
+        <span id="journalStatusDot" class="status-dot status-connecting" title="DNS Journal: connecting"></span>
+        📜 Journal (<span id="tabJournalCount">0</span>)
+      </button>
     </div>
+  </div>
 
+  <div class="content">
     <!-- Blocked domains section -->
     <div id="blockedDomainsSection" class="section hidden">
-      <div class="section-title">⚠️ Blocked domains (<span id="blockedCount">0</span> domains • <span id="blockedHits">0</span> hits)</div>
+      <div class="section-header">
+        <div class="section-title">⚠️ Blocked (<span id="blockedCount">0</span> • <span id="blockedHits">0</span> hits)</div>
+        <label class="filter-toggle" title="Hide domains already routed by MagiTrickle">
+          <input type="checkbox" id="hideRoutedBlocked">
+          <span>Hide routed</span>
+        </label>
+      </div>
       <div id="domainsList"></div>
       
       <!-- Add all button -->
@@ -32,13 +43,22 @@
         <select id="addAllGroupSelect" class="add-all-select">
           <option value="">Select group...</option>
         </select>
-        <button class="btn btn-success" id="addAllBtn">➕ Add all</button>
+        <button class="btn btn-success" id="addAllBtn">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+          <span>Add all</span>
+        </button>
       </div>
     </div>
 
     <!-- Loaded domains section -->
     <div id="loadedDomainsSection" class="section hidden">
-      <div class="section-title loaded">🌐 Loaded domains (<span id="loadedCount">0</span> domains • <span id="loadedHits">0</span> hits)</div>
+      <div class="section-header">
+        <div class="section-title loaded">🌐 Loaded (<span id="loadedCount">0</span> • <span id="loadedHits">0</span> hits)</div>
+        <label class="filter-toggle" title="Hide domains already routed by MagiTrickle">
+          <input type="checkbox" id="hideRoutedLoaded">
+          <span>Hide routed</span>
+        </label>
+      </div>
       <div id="loadedDomainsList"></div>
 
       <!-- Add all loaded button -->
@@ -46,8 +66,54 @@
         <select id="addAllLoadedGroupSelect" class="add-all-select">
           <option value="">Select group...</option>
         </select>
-        <button class="btn btn-success" id="addAllLoadedBtn">➕ Add all</button>
+        <button class="btn btn-success" id="addAllLoadedBtn">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+          <span>Add all</span>
+        </button>
       </div>
+    </div>
+
+    <!-- DNS Journal section -->
+    <div id="journalSection" class="section hidden">
+      <div class="journal-sticky">
+        <div id="journalBanner" class="journal-banner hidden">
+          <span id="journalBannerText"></span>
+          <button id="journalRetryBtn" class="btn btn-secondary btn-xs hidden">Retry</button>
+        </div>
+        <div class="journal-toolbar">
+          <input type="text" id="journalSearch" class="journal-search" placeholder="Filter domain, client IP, group...">
+          <select id="journalFilterMode" class="journal-filter-select" title="Filter by routing status">
+            <option value="all">All</option>
+            <option value="direct">Direct</option>
+            <option value="routed">Routed</option>
+          </select>
+          <button id="journalPauseBtn" class="btn btn-secondary btn-icon" title="Pause live stream" aria-label="Pause live stream">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="6" y="4" width="4" height="16"></rect>
+              <rect x="14" y="4" width="4" height="16"></rect>
+            </svg>
+          </button>
+          <button id="journalClearBtn" class="btn btn-secondary btn-icon" title="Clear journal view" aria-label="Clear journal view">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="3 6 5 6 21 6"></polyline>
+              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+              <path d="M10 11v6"></path>
+              <path d="M14 11v6"></path>
+              <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
+            </svg>
+          </button>
+        </div>
+        <div class="journal-meta">
+          <select id="journalClientSelect" class="journal-client-select" title="Filter by client IP">
+            <option value="all">All clients</option>
+          </select>
+          <span id="journalShownInfo" class="journal-count">0 / 0</span>
+          <select id="journalTargetGroupSelect" class="journal-group-select" title="Target group for quick add">
+            <option value="">Select group...</option>
+          </select>
+        </div>
+      </div>
+      <div id="journalList"></div>
     </div>
 
     <!-- Empty state -->

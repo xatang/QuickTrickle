@@ -3,7 +3,7 @@
  * Main coordination between webRequest monitoring, auto-add logic, and UI
  */
 
-import { log, logError } from '../utils/helpers.js';
+import { log, logError, findMatchingGroupRule } from '../utils/helpers.js';
 import { getGroups, addDomain } from '../utils/apiClient.js';
 import { 
   initializeWebRequestMonitor, 
@@ -351,13 +351,10 @@ async function checkAutoAddForDomain(domain, tabId) {
         return;
       }
       
-      // Check if domain already exists in rules
-      const existingRules = new Set(
-        (targetGroup.rules || []).map(rule => rule.rule).filter(r => r)
-      );
-      
-      if (existingRules.has(domain)) {
-        log('Domain already in MT rules, skipping:', domain);
+      // Check if domain already matches any enabled group rule
+      const existingMatch = findMatchingGroupRule(domain, groups);
+      if (existingMatch) {
+        log('Domain already covered by MT rule, skipping:', domain, '->', existingMatch.name, existingMatch.rule);
         return;
       }
       
